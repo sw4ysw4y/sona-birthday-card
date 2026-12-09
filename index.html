@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>You're Invited! Swananya's 10th Birthday Party</title>
+  <!-- Tailwind CSS for layout and utility styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts for cute, readable, parent-friendly typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Canvas Confetti for celebratory bursts -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <!-- Three.js for the interactive 3D birthday cake model -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    /* Base typography & soft light pink gradient background */
+    :root {
+      --pink-bg-top: #fff5f8;
+      --pink-bg-mid: #ffe3ee;
+      --pink-bg-bot: #ffd6e5;
+      --card-cream: #fffdfd;
+      --card-pink: #ff85b3;
+      --card-deep: #d63384;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      font-family: 'Quicksand', sans-serif;
+      background: linear-gradient(160deg, var(--pink-bg-top) 0%, var(--pink-bg-mid) 52%, var(--pink-bg-bot) 100%);
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      user-select: none;
+    }
+
+    h1, h2, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Faint wall hearts pattern + floating animated hearts */
+    .wall-hearts-pattern {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.28;
+      background-image: url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M25 32c-3.5-4.5-10.5-3.5-12.5 2-2 5.5 3.5 11 12.5 17 9-6 14.5-11.5 12.5-17-2-5.5-9-6.5-12.5-2z' fill='%23ff85b3' fill-opacity='0.45'/%3E%3Cpath d='M62 60c-2.5-3.2-7.5-2.5-9 1.4-1.4 4 2.5 7.8 9 12.1 6.5-4.3 10.4-8.1 9-12.1-1.5-3.9-6.5-4.6-9-1.4z' fill='%23ffffff' fill-opacity='0.75'/%3E%3C/svg%3E");
+      background-size: 90px 90px;
+    }
+
+    .floating-hearts-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    .bg-heart {
+      position: absolute;
+      bottom: -40px;
+      color: rgba(255, 117, 172, 0.25);
+      animation: floatUp linear infinite;
+    }
+
+    @keyframes floatUp {
+      0% {
+        transform: translateY(0) rotate(0deg) scale(0.9);
+        opacity: 0;
+      }
+      15% {
+        opacity: 0.55;
+      }
+      85% {
+        opacity: 0.45;
+      }
+      100% {
+        transform: translateY(-110vh) rotate(25deg) scale(1.15);
+        opacity: 0;
+      }
+    }
+
+    /* Main Stage Container */
+    .stage {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 520px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Cake Scene Positioned Behind & Peeking Above/Behind Card */
+    .scene-wrapper {
+      position: relative;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .cake-backdrop {
+      position: relative;
+      width: 310px;
+      height: 230px;
+      margin-bottom: -56px; /* Tucks slightly behind the top of the card */
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1), margin-bottom 0.7s ease;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .cake-backdrop:active {
+      cursor: grabbing;
+    }
+
+    /* When card opens, 3D cake rises nicely into clear view behind the card */
+    .scene-wrapper.is-open .cake-backdrop {
+      transform: translateY(-12px) scale(1.05);
+      margin-bottom: -30px;
+    }
+
+    /* When user focuses specifically on the 3D cake */
+    .scene-wrapper.cake-focus .cake-backdrop {
+      transform: translateY(42px) scale(1.22);
+      z-index: 30;
+    }
+
+    .scene-wrapper.cake-focus .card-perspective {
+      transform: translateY(50px) scale(0.92);
+      opacity: 0.3;
+      filter: blur(1.5px);
+    }
+
+    #cakeCanvasContainer {
+      width: 100%;
+      height: 100%;
+      border-radius: 9999px;
+      overflow: visible;
+    }
+
+    #cakeCanvasContainer canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      outline: none;
+    }
+
+    /* 3D Folded Card Container */
+    .card-perspective {
+      perspective: 1400px;
+      width: 100%;
+      max-width: 420px;
+      z-index: 15;
+      transition: transform 0.6s ease, opacity 0.5s ease, filter 0.5s ease;
+    }
+
+    .folded-card {
+      position: relative;
+      width: 100%;
+      min-height: 290px;
+      transform-style: preserve-3d;
+      transition: transform 0.85s cubic-bezier(0.34, 1.36, 0.64, 1);
+      cursor: pointer;
+    }
+
+    /* Front Cover Flap that folds upwards/open like a real folded card */
+    .card-cover {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      transform-origin: top center;
+      transform-style: preserve-3d;
+      transition: transform 0.9s cubic-bezier(0.34, 1.25, 0.64, 1), opacity 0.45s ease 0.35s;
+      border-radius: 26px;
+      background: linear-gradient(145deg, #fff8fb 0%, #ffe6f0 100%);
+      border: 4px solid #ffffff;
+      box-shadow:
+        0 18px 36px -10px rgba(214, 51, 132, 0.28),
+        0 6px 14px -4px rgba(214, 51, 132, 0.15),
+        inset 0 0 0 2px rgba(255, 133, 179, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 22px;
+      text-align: center;
+      backface-visibility: hidden;
+    }
+
+    .scene-wrapper.is-open .card-cover {
+      transform: rotateX(175deg);
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    /* Inside of the Opened Card */
+    .card-inside {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      min-height: 310px;
+      border-radius: 26px;
+      background: linear-gradient(180deg, #ffffff 0%, #fff6fa 100%);
+      border: 4px solid #ffffff;
+      box-shadow:
+        0 20px 42px -12px rgba(214, 51, 132, 0.3),
+        0 8px 18px -6px rgba(214, 51, 132, 0.14),
+        inset 0 0 0 2.5px #ffb3d1;
+      padding: 28px 22px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    /* Subtle crease line across the middle of the opened card */
+    .card-crease {
+      position: absolute;
+      top: 50%;
+      left: 12px;
+      right: 12px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255, 133, 179, 0.35), transparent);
+      pointer-events: none;
+    }
+
+    /* Wax/Ribbon Heart Seal on Closed Card */
+    .heart-seal {
+      width: 74px;
+      height: 74px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #ff66a3 0%, #e62e7b 100%);
+      box-shadow: 0 8px 20px rgba(230, 46, 123, 0.38), inset 0 2px 4px rgba(255,255,255,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: pulseSeal 2s infinite ease-in-out;
+    }
+
+    @keyframes pulseSeal {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.07); }
+    }
+
+    /* Decorative dashed inner border */
+    .dashed-frame {
+      position: absolute;
+      inset: 10px;
+      border: 2px dashed rgba(255, 133, 179, 0.55);
+      border-radius: 18px;
+      pointer-events: none;
+    }
+
+    /* Responsive adjustments for very small phones */
+    @media (max-width: 380px) {
+      .cake-backdrop {
+        width: 270px;
+        height: 205px;
+        margin-bottom: -48px;
+      }
+      .card-inside, .card-cover {
+        padding: 22px 16px;
+        min-height: 285px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Faint Heart Wallpaper Pattern -->
+  <div class="wall-hearts-pattern" aria-hidden="true"></div>
+
+  <!-- Soft Floating Hearts Layer -->
+  <div class="floating-hearts-layer" id="floatingHearts" aria-hidden="true"></div>
+
+  <!-- Main Interactive Invitation Stage -->
+  <main class="stage">
+
+    <div class="scene-wrapper" id="sceneWrapper">
+
+      <!-- 3D Birthday Cake with 10 Lit Candles on a Plate (Positioned Behind the Card) -->
+      <div class="cake-backdrop" id="cakeContainer" aria-label="Interactive 3D birthday cake with 10 lit candles. Drag to rotate." title="Drag to spin the 3D cake!">
+        <div id="cakeCanvasContainer"></div>
+      </div>
+
+      <!-- Folded Greeting Card -->
+      <div class="card-perspective">
+        <div class="folded-card" id="invitationCard" role="button" tabindex="0" aria-label="Birthday Invitation Card. Tap to open.">
+
+          <!-- Front Folded Flap (Visible First) -->
+          <div class="card-cover" id="cardCover">
+            <div class="dashed-frame"></div>
+
+            <!-- Cute Ribbon Accent across folded card -->
+            <div class="w-full flex items-center justify-center gap-2 mb-3">
+              <span class="h-[2px] w-12 bg-gradient-to-r from-transparent to-pink-400 rounded-full"></span>
+              <span class="text-xs font-bold uppercase tracking-widest text-pink-500 bg-pink-100/90 px-3 py-1 rounded-full border border-pink-200">
+                Special Delivery
+              </span>
+              <span class="h-[2px] w-12 bg-gradient-to-l from-transparent to-pink-400 rounded-full"></span>
+            </div>
+
+            <!-- Heart Seal -->
+            <div class="heart-seal my-2">
+              <svg class="w-9 h-9 text-white fill-current" viewBox="0 0 24 24">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+              </svg>
+            </div>
+
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-pink-600 mt-3 leading-tight">
+              For You!
+            </h2>
+            <p class="text-sm sm:text-base font-semibold text-pink-500/90 mt-1">
+              A 10th Birthday Surprise
+            </p>
+
+            <div class="mt-5 inline-flex items-center gap-2 bg-pink-500 text-white text-sm font-bold px-5 py-2.5 rounded-full shadow-md shadow-pink-300/60">
+              <span>Tap to Open Card</span>
+              <svg class="w-4 h-4 animate-bounce" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Inside of the Card (Revealed when opened) -->
+          <div class="card-inside" id="cardInside">
+            <div class="dashed-frame"></div>
+            <div class="card-crease"></div>
+
+            <!-- Top Decorative Mini Hearts -->
+            <div class="flex items-center justify-center gap-2 text-pink-400 mb-1">
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+              <span class="text-xs font-bold uppercase tracking-widest text-pink-400">Let's Celebrate</span>
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+            </div>
+
+            <!-- Exact Requested Headline -->
+            <h1 class="font-display text-2xl sm:text-[27px] font-bold text-pink-600 leading-snug px-1 mt-1">
+              You've been invited to Swananya's 10th Birthday party!
+            </h1>
+
+            <!-- Decorative Divider -->
+            <div class="my-3 flex items-center justify-center gap-2 w-full">
+              <span class="h-[2px] w-14 bg-pink-200 rounded-full"></span>
+              <span class="text-pink-400 text-base">✦</span>
+              <span class="h-[2px] w-14 bg-pink-200 rounded-full"></span>
+            </div>
+
+            <!-- Exact Requested Party Description -->
+            <div class="bg-pink-50/90 border border-pink-200/80 rounded-2xl px-4 py-3.5 shadow-inner mb-1">
+              <p class="text-base sm:text-lg font-bold text-slate-700 leading-relaxed">
+                On Sunday the 13th of December at 2 PM at Timezone &amp; Zone Bowling Southland for laser tag and fun!
+              </p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <script>
+    // Generate faint floating pastel hearts across the background wall
+    (function createFloatingHearts() {
+      const container = document.getElementById('floatingHearts');
+      const heartCount = 18;
+      const colors = [
+        'rgba(255, 133, 179, 0.32)',
+        'rgba(255, 255, 255, 0.55)',
+        'rgba(255, 102, 163, 0.22)'
+      ];
+
+      for (let i = 0; i < heartCount; i++) {
+        const heart = document.createElement('div');
+        heart.className = 'bg-heart';
+        const size = Math.floor(Math.random() * 22) + 14; // 14px to 36px
+        const left = Math.random() * 100;
+        const duration = Math.random() * 12 + 12; // 12s to 24s
+        const delay = Math.random() * -20;
+        const color = colors[i % colors.length];
+
+        heart.style.left = `${left}%`;
+        heart.style.width = `${size}px`;
+        heart.style.height = `${size}px`;
+        heart.style.color = color;
+        heart.style.animationDuration = `${duration}s`;
+        heart.style.animationDelay = `${delay}s`;
+
+        heart.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="currentColor" class="w-full h-full">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>
+        `;
+        container.appendChild(heart);
+      }
+    })();
+
+    // State & DOM References
+    const sceneWrapper = document.getElementById('sceneWrapper');
+    const invitationCard = document.getElementById('invitationCard');
+    const cakeContainer = document.getElementById('cakeContainer');
+    const cakeCanvasContainer = document.getElementById('cakeCanvasContainer');
+    const actionControls = document.getElementById('actionControls');
+    const toggleCakeBtn = document.getElementById('toggleCakeBtn');
+    const foldBtn = document.getElementById('foldBtn');
+
+    let isCardOpen = false;
+    let isCakeFocused = false;
+
+    // Celebratory pink & gold confetti burst
+    function fireConfetti() {
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: 65,
+          spread: 70,
+          origin: { y: 0.62 },
+          colors: ['#ff66a3', '#ffb3d1', '#ffffff', '#ffd166', '#ff85b3']
+        });
+      }
+    }
+
+    // Open the folded invitation card
+    function openCard() {
+      if (isCardOpen) return;
+      isCardOpen = true;
+      sceneWrapper.classList.add('is-open');
+
+      // Show bottom action buttons smoothly
+      actionControls.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-2');
+      actionControls.classList.add('opacity-100', 'translate-y-0');
+
+      fireConfetti();
+    }
+
+    // Fold the card back up
+    function closeCard() {
+      isCardOpen = false;
+      isCakeFocused = false;
+      sceneWrapper.classList.remove('is-open', 'cake-focus');
+      toggleCakeBtn.textContent = 'Peek Behind at 3D Cake';
+
+      actionControls.classList.add('opacity-0', 'pointer-events-none', 'translate-y-2');
+      actionControls.classList.remove('opacity-100', 'translate-y-0');
+    }
+
+    // Toggle focus on the 3D cake behind the card
+    function toggleCakeFocus() {
+      if (!isCardOpen) {
+        openCard();
+      }
+      isCakeFocused = !isCakeFocused;
+      sceneWrapper.classList.toggle('cake-focus', isCakeFocused);
+      toggleCakeBtn.textContent = isCakeFocused ? 'Back to Card' : 'Peek Behind at 3D Cake';
+    }
+
+    // Event Listeners (Click & Keyboard accessible)
+    invitationCard.addEventListener('click', () => {
+      if (!isCardOpen) {
+        openCard();
+      } else if (isCakeFocused) {
+        toggleCakeFocus();
+      }
+    });
+
+    invitationCard.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (!isCardOpen) openCard();
+      }
+    });
+
+    toggleCakeBtn.addEventListener('click', toggleCakeFocus);
+    foldBtn.addEventListener('click', closeCard);
+
+    // =========================================================================
+    // THREE.JS INTERACTIVE 3D BIRTHDAY CAKE WITH 10 LIT CANDLES
+    // =========================================================================
+    function init3DCake() {
+      if (typeof THREE === 'undefined' || !cakeCanvasContainer) return;
+
+      const width = cakeCanvasContainer.clientWidth || 310;
+      const height = cakeCanvasContainer.clientHeight || 230;
+
+      // Scene & Camera setup
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
+      camera.position.set(0, 3.6, 6.6);
+      camera.lookAt(0, 0.95, 0);
+
+      // Transparent WebGL Renderer so background hearts shine through
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      cakeCanvasContainer.appendChild(renderer.domElement);
+
+      // Lighting: Soft studio ambient + directional + warm candle glow
+      const ambientLight = new THREE.AmbientLight(0xfff5f9, 0.85);
+      scene.add(ambientLight);
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 0.75);
+      keyLight.position.set(4, 7, 5);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0xffb3d9, 0.45);
+      rimLight.position.set(-5, 4, -4);
+      scene.add(rimLight);
+
+      // Warm flickering candle point light above the cake
+      const candleLight = new THREE.PointLight(0xffae34, 1.35, 8);
+      candleLight.position.set(0, 2.5, 0);
+      scene.add(candleLight);
+
+      // Root group for the entire cake + plate assembly
+      const cakeGroup = new THREE.Group();
+      cakeGroup.position.y = -0.15;
+      scene.add(cakeGroup);
+
+      // Materials
+      const plateMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.15,
+        metalness: 0.05
+      });
+
+      const plateRimMat = new THREE.MeshStandardMaterial({
+        color: 0xff9ec7,
+        roughness: 0.25,
+        metalness: 0.05
+      });
+
+      const whiteCakeMat = new THREE.MeshStandardMaterial({
+        color: 0xfffcfd,
+        roughness: 0.55,
+        metalness: 0.02
+      });
+
+      const pinkFrostingMat = new THREE.MeshStandardMaterial({
+        color: 0xff82b6,
+        roughness: 0.25,
+        metalness: 0.04
+      });
+
+      const deepPinkMat = new THREE.MeshStandardMaterial({
+        color: 0xff5c9f,
+        roughness: 0.3,
+        metalness: 0.04
+      });
+
+      // 1. Glossy White Porcelain Plate with Subtle Pink Rim
+      const plateBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.35, 2.05, 0.12, 48),
+        plateMat
+      );
+      plateBase.position.y = 0.06;
+      cakeGroup.add(plateBase);
+
+      const plateRim = new THREE.Mesh(
+        new THREE.TorusGeometry(2.33, 0.045, 16, 48),
+        plateRimMat
+      );
+      plateRim.rotation.x = Math.PI / 2;
+      plateRim.position.y = 0.12;
+      cakeGroup.add(plateRim);
+
+      // 2. White Cylinder Cake Body
+      const cakeRadius = 1.55;
+      const cakeHeight = 1.35;
+      const cakeBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(cakeRadius, cakeRadius, cakeHeight, 48),
+        whiteCakeMat
+      );
+      cakeBody.position.y = 0.12 + cakeHeight / 2;
+      cakeGroup.add(cakeBody);
+
+      // Pink middle cream filling band
+      const fillingBand = new THREE.Mesh(
+        new THREE.CylinderGeometry(cakeRadius + 0.015, cakeRadius + 0.015, 0.1, 48),
+        pinkFrostingMat
+      );
+      fillingBand.position.y = 0.12 + cakeHeight * 0.48;
+      cakeGroup.add(fillingBand);
+
+      // 3. Thick Glossy Pastel Pink Frosting Top & Drips
+      const topFrosting = new THREE.Mesh(
+        new THREE.CylinderGeometry(cakeRadius + 0.04, cakeRadius + 0.04, 0.22, 48),
+        pinkFrostingMat
+      );
+      topFrosting.position.y = 0.12 + cakeHeight - 0.02;
+      cakeGroup.add(topFrosting);
+
+      // Rounded top edge torus for plush frosting look
+      const topTorus = new THREE.Mesh(
+        new THREE.TorusGeometry(cakeRadius - 0.02, 0.09, 16, 48),
+        pinkFrostingMat
+      );
+      topTorus.rotation.x = Math.PI / 2;
+      topTorus.position.y = 0.12 + cakeHeight + 0.05;
+      cakeGroup.add(topTorus);
+
+      // Cute frosting drips around the upper perimeter
+      const dripCount = 18;
+      for (let i = 0; i < dripCount; i++) {
+        const angle = (i / dripCount) * Math.PI * 2;
+        const dripLength = 0.22 + ((i * 7) % 5) * 0.065;
+        const dripRadius = 0.085;
+
+        const dripCol = new THREE.Mesh(
+          new THREE.CylinderGeometry(dripRadius, dripRadius * 0.9, dripLength, 16),
+          pinkFrostingMat
+        );
+        const dripTip = new THREE.Mesh(
+          new THREE.SphereGeometry(dripRadius * 0.92, 16, 16),
+          pinkFrostingMat
+        );
+
+        const r = cakeRadius + 0.02;
+        const topY = 0.12 + cakeHeight - 0.08;
+        dripCol.position.set(Math.cos(angle) * r, topY - dripLength / 2, Math.sin(angle) * r);
+        dripTip.position.set(Math.cos(angle) * r, topY - dripLength, Math.sin(angle) * r);
+
+        cakeGroup.add(dripCol);
+        cakeGroup.add(dripTip);
+      }
+
+      // 4. Piped Pink Frosting Spheres Around Base and Top Rim
+      const basePearlCount = 26;
+      for (let i = 0; i < basePearlCount; i++) {
+        const angle = (i / basePearlCount) * Math.PI * 2;
+        const pearl = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11, 16, 16),
+          deepPinkMat
+        );
+        pearl.scale.set(1.1, 0.85, 1.1);
+        const r = cakeRadius + 0.06;
+        pearl.position.set(Math.cos(angle) * r, 0.2, Math.sin(angle) * r);
+        cakeGroup.add(pearl);
+      }
+
+      const topPearlCount = 22;
+      for (let i = 0; i < topPearlCount; i++) {
+        const angle = (i / topPearlCount) * Math.PI * 2;
+        const pearl = new THREE.Mesh(
+          new THREE.SphereGeometry(0.085, 14, 14),
+          deepPinkMat
+        );
+        const r = cakeRadius - 0.12;
+        pearl.position.set(Math.cos(angle) * r, 0.12 + cakeHeight + 0.12, Math.sin(angle) * r);
+        cakeGroup.add(pearl);
+      }
+
+      // Helper to create striped candle texture
+      function createStripedTexture(stripeHex) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 64, 64);
+        ctx.fillStyle = stripeHex;
+        for (let y = -64; y < 128; y += 16) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(64, y + 16);
+          ctx.lineTo(64, y + 24);
+          ctx.lineTo(0, y + 8);
+          ctx.closePath();
+          ctx.fill();
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      const candleTextures = [
+        createStripedTexture('#ff5c9f'),
+        createStripedTexture('#ff9ec7'),
+        createStripedTexture('#ffd166'),
+        createStripedTexture('#b388eb'),
+        createStripedTexture('#7bdff2')
+      ];
+
+      // 5. 10 Lit 3D Candles Arranged Neatly in a Circle on Top
+      const flames = [];
+      const candleCount = 10;
+      const candleRingRadius = 0.88;
+      const cakeTopSurfaceY = 0.12 + cakeHeight + 0.08;
+
+      const wickMat = new THREE.MeshBasicMaterial({ color: 0x3b2f2f });
+      const outerFlameMat = new THREE.MeshBasicMaterial({
+        color: 0xff9914,
+        transparent: true,
+        opacity: 0.92
+      });
+      const innerFlameMat = new THREE.MeshBasicMaterial({
+        color: 0xfff59d
+      });
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: 0xffc857,
+        transparent: true,
+        opacity: 0.28
+      });
+
+      for (let i = 0; i < candleCount; i++) {
+        const angle = (i / candleCount) * Math.PI * 2;
+        const cx = Math.cos(angle) * candleRingRadius;
+        const cz = Math.sin(angle) * candleRingRadius;
+
+        const candleUnit = new THREE.Group();
+        candleUnit.position.set(cx, cakeTopSurfaceY, cz);
+
+        // Candle body
+        const bodyMat = new THREE.MeshStandardMaterial({
+          map: candleTextures[i % candleTextures.length],
+          roughness: 0.35
+        });
+        const candleHeight = 0.54;
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.048, 0.048, candleHeight, 16),
+          bodyMat
+        );
+        body.position.y = candleHeight / 2;
+        candleUnit.add(body);
+
+        // Wick
+        const wick = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.01, 0.01, 0.08, 8),
+          wickMat
+        );
+        wick.position.y = candleHeight + 0.04;
+        candleUnit.add(wick);
+
+        // Glowing 3D Flame assembly
+        const flameGroup = new THREE.Group();
+        flameGroup.position.y = candleHeight + 0.14;
+
+        const outerFlame = new THREE.Mesh(
+          new THREE.SphereGeometry(0.055, 14, 14),
+          outerFlameMat
+        );
+        outerFlame.scale.set(0.85, 1.85, 0.85);
+        flameGroup.add(outerFlame);
+
+        const innerFlame = new THREE.Mesh(
+          new THREE.SphereGeometry(0.032, 12, 12),
+          innerFlameMat
+        );
+        innerFlame.scale.set(0.8, 1.65, 0.8);
+        innerFlame.position.y = -0.015;
+        flameGroup.add(innerFlame);
+
+        const glowHalo = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11, 12, 12),
+          haloMat
+        );
+        flameGroup.add(glowHalo);
+
+        candleUnit.add(flameGroup);
+        cakeGroup.add(candleUnit);
+
+        flames.push({
+          group: flameGroup,
+          phase: i * 0.75
+        });
+      }
+
+      // Interactive Drag-to-Rotate Controls (Mouse & Touch)
+      let isDragging = false;
+      let previousX = 0;
+      let angularVelocity = 0.0055; // Gentle default spin
+
+      function onPointerDown(clientX) {
+        isDragging = true;
+        previousX = clientX;
+      }
+
+      function onPointerMove(clientX) {
+        if (!isDragging) return;
+        const deltaX = clientX - previousX;
+        previousX = clientX;
+        angularVelocity = deltaX * 0.012;
+        cakeGroup.rotation.y += angularVelocity;
+      }
+
+      function onPointerUp() {
+        isDragging = false;
+      }
+
+      cakeContainer.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        onPointerDown(e.clientX);
+      });
+      window.addEventListener('mousemove', (e) => onPointerMove(e.clientX));
+      window.addEventListener('mouseup', onPointerUp);
+
+      cakeContainer.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          onPointerDown(e.touches[0].clientX);
+        }
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (isDragging && e.touches.length > 0) {
+          onPointerMove(e.touches[0].clientX);
+        }
+      }, { passive: true });
+      window.addEventListener('touchend', onPointerUp);
+
+      // Handle window resize cleanly
+      window.addEventListener('resize', () => {
+        if (!cakeCanvasContainer) return;
+        const newW = cakeCanvasContainer.clientWidth || 310;
+        const newH = cakeCanvasContainer.clientHeight || 230;
+        camera.aspect = newW / newH;
+        camera.updateProjectionMatrix();
+        renderer.setSize(newW, newH);
+      });
+
+      // Animation loop for gentle rotation & flickering 3D candle flames
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const elapsed = clock.getElapsedTime();
+
+        // Smooth rotation with momentum damping back to gentle auto-spin
+        if (!isDragging) {
+          cakeGroup.rotation.y += angularVelocity;
+          angularVelocity += (0.0055 - angularVelocity) * 0.04;
+        }
+
+        // Flicker all 10 candle flames naturally
+        for (let i = 0; i < flames.length; i++) {
+          const f = flames[i];
+          const flickerScaleY = 1 + Math.sin(elapsed * 11 + f.phase) * 0.14 + Math.cos(elapsed * 17 + f.phase) * 0.07;
+          const flickerScaleXZ = 1 + Math.cos(elapsed * 13 + f.phase) * 0.08;
+          f.group.scale.set(flickerScaleXZ, flickerScaleY, flickerScaleXZ);
+          f.group.rotation.z = Math.sin(elapsed * 9 + f.phase) * 0.07;
+        }
+
+        // Subtle warm light pulse
+        candleLight.intensity = 1.3 + Math.sin(elapsed * 10) * 0.15;
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    }
+
+    // Start 3D Cake on window load
+    window.addEventListener('load', init3DCake);
+  </script>
+</body>
+</html>
